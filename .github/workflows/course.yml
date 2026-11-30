@@ -15,4 +15,4 @@ jobs:
   homework:
     uses: vacmannnn/go-courses/.github/workflows/grade.yml@main
     with:
-      task: ${{ inputs.task || 'auto' }
+      task: ${{ inputs.task || 'auto' }}
