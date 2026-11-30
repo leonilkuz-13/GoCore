@@ -54,7 +54,7 @@
         },
         "/load-movies": {
             "get": {
-                "description": "Loads movies from the external service in the inclusive range [from, to]. Per-movie failures are returned in the corresponding array items.",
+                "description": "Loads movies from the external service in the inclusive range [from, to]. The body is a JSON array of successfully loaded movies; per-movie failures are listed in the X-Movie-Errors response header.",
                 "produces": [
                     "application/json"
                 ],
@@ -86,7 +86,13 @@
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/http.MovieResultResponse"
+                                "$ref": "#/definitions/http.MovieResponse"
+                            }
+                        },
+                        "headers": {
+                            "X-Movie-Errors": {
+                                "type": "string",
+                                "description": "JSON array of per-movie loading errors, omitted when every movie was loaded"
                             }
                         }
                     },
@@ -123,8 +129,7 @@
             "type": "object",
             "properties": {
                 "error": {
-                    "type": "string",
-                    "example": "invalid request"
+                    "type": "string"
                 }
             }
         },
@@ -132,36 +137,16 @@
             "type": "object",
             "properties": {
                 "director": {
-                    "type": "string",
-                    "example": "Director name"
+                    "type": "string"
                 },
                 "id": {
-                    "type": "integer",
-                    "example": 1
+                    "type": "integer"
                 },
                 "title": {
-                    "type": "string",
-                    "example": "Movie title"
+                    "type": "string"
                 },
                 "year": {
-                    "type": "integer",
-                    "example": 2024
-                }
-            }
-        },
-        "http.MovieResultResponse": {
-            "type": "object",
-            "properties": {
-                "error": {
-                    "type": "string",
-                    "example": "movie unavailable"
-                },
-                "id": {
-                    "type": "integer",
-                    "example": 1
-                },
-                "movie": {
-                    "$ref": "#/definitions/http.MovieResponse"
+                    "type": "integer"
                 }
             }
         }
