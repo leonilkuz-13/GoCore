@@ -4,12 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/leonilkuz-13/GoCore/internal/domain"
 	httpSwagger "github.com/swaggo/http-swagger"
 )
+
+// maxErrorHeaderBytes keeps X-Movie-Errors within a safe header size;
+// larger payloads fall back to X-Movie-Errors-Ids.
+const maxErrorHeaderBytes = 4 << 10
 
 type MovieService interface {
 	LoadMovies(ctx context.Context, from, to int) (domain.LoadMoviesResult, error)
@@ -35,12 +41,13 @@ func (h *Handler) Routes() http.Handler {
 // loadMovies godoc
 //
 //	@Summary		Load movies by ID range
-//	@Description	Loads movies from the external service in the inclusive range [from, to]. Per-movie failures are returned in the corresponding array items.
+//	@Description	Loads movies from the external service in the inclusive range [from, to]. The body is a JSON array of successfully loaded movies; per-movie failures are listed in the X-Movie-Errors response header.
 //	@Tags			movies
 //	@Produce		json
 //	@Param			from	query		int	true	"First movie ID (at least 1)"	minimum(1)
 //	@Param			to		query		int	true	"Last movie ID (greater than or equal to from)"	minimum(1)
-//	@Success		200		{array}		MovieResultResponse
+//	@Success		200		{array}		MovieResponse
+//	@Header			200		{string}	X-Movie-Errors	"JSON array of per-movie loading errors, omitted when every movie was loaded"
 //	@Failure		400		{object}	ErrorResponse	"Invalid from or to"
 //	@Failure		500		{object}	ErrorResponse	"Internal server error"
 //	@Failure		502		{object}	ErrorResponse	"External movie service error"
@@ -64,7 +71,8 @@ func (h *Handler) loadMovies(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, toLoadMoviesResponse(result))
+	writeMovieErrors(w, result.Errors)
+	writeJSON(w, http.StatusOK, toMovieResponses(result.Movies))
 }
 
 // lastMovie godoc
@@ -143,10 +151,36 @@ func writeError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, ErrorResponse{Error: message})
 }
 
+// writeMovieErrors reports per-movie loading failures without breaking the
+// JSON array contract of /load-movies. The header value is size-limited;
+// full details are always logged.
+func writeMovieErrors(w http.ResponseWriter, errs []domain.MovieError) {
+	if len(errs) == 0 {
+		return
+	}
+
+	ids := make([]string, 0, len(errs))
+	for _, e := range errs {
+		ids = append(ids, strconv.Itoa(e.ID))
+		log.Printf("load movie %d: %s", e.ID, e.Error)
+	}
+
+	payload, err := json.Marshal(toMovieErrorResponses(errs))
+	if err != nil {
+		w.Header().Set("X-Movie-Errors-Ids", strings.Join(ids, ","))
+		return
+	}
+	if len(payload) > maxErrorHeaderBytes {
+		w.Header().Set("X-Movie-Errors-Ids", strings.Join(ids, ","))
+		return
+	}
+	w.Header().Set("X-Movie-Errors", string(payload))
+}
+
 func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	if err := json.NewEncoder(w).Encode(value); err != nil {
-		return
+		log.Printf("write response: %v", err)
 	}
 }
