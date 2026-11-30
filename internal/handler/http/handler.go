@@ -64,7 +64,7 @@ func (h *Handler) loadMovies(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, newLoadMoviesResponse(result))
+	writeJSON(w, http.StatusOK, toLoadMoviesResponse(result))
 }
 
 // lastMovie godoc
@@ -91,7 +91,7 @@ func (h *Handler) lastMovie(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, newMovieResponse(movie))
+	writeJSON(w, http.StatusOK, toMovieResponse(movie))
 }
 
 func parseRange(r *http.Request) (int, int, error) {
