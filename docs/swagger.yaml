@@ -1,0 +1,105 @@
+basePath: /
+definitions:
+  http.ErrorResponse:
+    properties:
+      error:
+        type: string
+    type: object
+  http.MovieResponse:
+    properties:
+      director:
+        type: string
+      id:
+        type: integer
+      title:
+        type: string
+      year:
+        type: integer
+    type: object
+info:
+  contact: {}
+  description: HTTP API for loading movies from an external movie service.
+  title: GoCore Movie API
+  version: "1.0"
+paths:
+  /last-movie:
+    get:
+      description: Finds and returns the last available movie on the external service.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/http.MovieResponse'
+        "404":
+          description: Movie not found
+          schema:
+            $ref: '#/definitions/http.ErrorResponse'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/http.ErrorResponse'
+        "502":
+          description: External movie service error
+          schema:
+            $ref: '#/definitions/http.ErrorResponse'
+        "504":
+          description: External movie service timeout
+          schema:
+            $ref: '#/definitions/http.ErrorResponse'
+      summary: Get the last available movie
+      tags:
+      - movies
+  /load-movies:
+    get:
+      description: Loads movies from the external service in the inclusive range [from,
+        to]. The body is a JSON array of successfully loaded movies; per-movie failures
+        are listed in the X-Movie-Errors response header.
+      parameters:
+      - description: First movie ID (at least 1)
+        in: query
+        minimum: 1
+        name: from
+        required: true
+        type: integer
+      - description: Last movie ID (greater than or equal to from)
+        in: query
+        minimum: 1
+        name: to
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          headers:
+            X-Movie-Errors:
+              description: JSON array of per-movie loading errors, omitted when every
+                movie was loaded
+              type: string
+          schema:
+            items:
+              $ref: '#/definitions/http.MovieResponse'
+            type: array
+        "400":
+          description: Invalid from or to
+          schema:
+            $ref: '#/definitions/http.ErrorResponse'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/http.ErrorResponse'
+        "502":
+          description: External movie service error
+          schema:
+            $ref: '#/definitions/http.ErrorResponse'
+        "504":
+          description: External movie service timeout
+          schema:
+            $ref: '#/definitions/http.ErrorResponse'
+      summary: Load movies by ID range
+      tags:
+      - movies
+swagger: "2.0"
